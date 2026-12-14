@@ -32,6 +32,16 @@ Kéo một hình, nhóm hoặc vùng chọn đến gần cạnh hay đường t�
 
 Giữ **Alt** (Option trên macOS) để kéo tự do. Bật hoặc tắt bằng nút nam châm dưới cùng hoặc **Xem → Bắt dính**. Ứng dụng nhớ lựa chọn này sau khi mở lại.
 
+## Cọ vẽ, xóa và khôi phục
+
+Nhấn **B** và chọn một mẫu nét trong bảng **Thuộc tính**. Có sáu kiểu cọ gồm tròn, thư pháp, vuốt nhọn, lông cọ, rải hạt và họa tiết. Chỉnh màu, cỡ cọ, độ đục và độ mượt trước khi vẽ. Mỗi nét là một đường vector riêng. Dùng **V** để di chuyển hoặc **A** để chỉnh điểm neo.
+
+Chọn một hoặc nhiều lớp trong bảng **Lớp**. Nhấn **E** và quét để ẩn vùng cần xóa. Nhấn **R** rồi quét lại vùng muốn hiện, hoặc bấm **Khôi phục toàn bộ** để bỏ mặt nạ của các lớp đang chọn. Nếu chưa chọn lớp, nhấp lên hình để bắt đầu. Với nhiều lớp chồng nhau, chọn tên lớp trước để sửa đúng lớp. Lớp ẩn và lớp khóa được bỏ qua.
+
+Giữ **Alt** khi bắt đầu quét để đổi tạm giữa xóa và khôi phục. Nhấn **Esc** trong lúc kéo để hủy nét. Mỗi lần nhả chuột tạo một bước hoàn tác. Lưu **.jun** để giữ hình gốc và các nét mặt nạ cho lần sửa sau. PNG và SVG hiển thị kết quả, nhưng khi nhập lại SVG, Jun chưa đọc mặt nạ.
+
+Nhấn **W** rồi nhấp lên hình để chọn các đối tượng tương tự. Trong **Thuộc tính**, chọn so sánh theo màu tô, màu viền, độ dày viền hoặc độ đục. Với màu đơn, ngưỡng sai lệch áp dụng riêng cho mỗi kênh RGB. Giữ **Shift** để thêm vào vùng chọn và **Alt** để bớt. Đũa thần chọn cả đối tượng. Để chọn theo màu bên trong một nhóm, hãy tách nhóm trước.
+
 ## Nhập AI và PDF
 
 Trong Illustrator, bật [Create PDF Compatible File](https://helpx.adobe.com/illustrator/desktop/save-and-export/export-files-to-different-formats/save-artwork-in-illustrator-ai-format.html) khi lưu AI. Jun đọc trang PDF đầu tiên. Các đường vẽ cơ bản, đường Bézier, màu tô và viền có thể chỉnh riêng. Bấm **A** và chọn đường để kéo điểm neo. Nếu có nội dung phức tạp, ứng dụng cho chọn lấy các đường hỗ trợ hoặc giữ trang thành một ảnh.
@@ -47,6 +57,8 @@ Các định dạng nhập khác gồm SVG cơ bản, PNG, JPG, WebP và dự á
 | V, A | Chọn, chỉnh điểm trên đường |
 | M, L, Y, S | Chữ nhật, elip, đa giác, sao |
 | P, N, T | Bút nối điểm, bút chì, chữ |
+| B, E, R, W | Cọ vẽ, cọ xóa, cọ khôi phục, đũa thần |
+| [ và ] | Giảm và tăng cỡ cọ |
 | Enter, Esc | Kết thúc đường, hủy thao tác |
 | H hoặc Space + kéo | Di chuyển góc nhìn |
 | Cuộn chuột, Ctrl + 0 | Zoom tại con trỏ, vừa màn hình |
