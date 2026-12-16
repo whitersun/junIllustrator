@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { MousePointer2, MousePointer, PenTool, Pencil, Square, Circle, Minus, Pentagon, Paintbrush, Eraser, RotateCcw, WandSparkles,
+import { MousePointer2, MousePointer, PenTool, Pencil, Square, Circle, Minus, Pentagon, Paintbrush, Eraser, RotateCcw, WandSparkles, Brush,
     Star, Type, Pipette, Hand, ZoomIn, ArrowLeftRight, CircleHelp } from '@lucide/vue'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useEditor } from '@/editor/editor'
@@ -7,9 +7,9 @@ import { shortcuts, type Tool } from '@/editor/ui'
 const ed = useEditor()
 const { ui, ui: { t } } = ed
 const icons = { select: MousePointer2, nodes: MousePointer, pen: PenTool, pencil: Pencil, rect: Square,
-    brush: Paintbrush, erase: Eraser, restore: RotateCcw, wand: WandSparkles,
+    brush: Paintbrush, erase: Eraser, restore: RotateCcw, wand: WandSparkles, regionBrush: Brush,
     ellipse: Circle, line: Minus, polygon: Pentagon, star: Star, text: Type, pipette: Pipette, hand: Hand, zoom: ZoomIn }
-const groups: Tool[][] = [['select', 'nodes', 'wand'], ['pen', 'pencil', 'brush', 'erase', 'restore'],
+const groups: Tool[][] = [['select', 'nodes', 'wand', 'regionBrush'], ['pen', 'pencil', 'brush', 'erase', 'restore'],
     ['rect', 'ellipse', 'line', 'polygon', 'star'], ['text', 'pipette'], ['hand', 'zoom']]
 </script>
 

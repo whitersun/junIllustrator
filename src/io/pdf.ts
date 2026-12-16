@@ -80,7 +80,6 @@ async function vectors(page: PDFPageProxy, matrix: TMat2D) {
                 })
                 util.addTransformToObject(path, state.matrix)
                 items.push(path)
-                if (items.length > 20000) return { items: [], incomplete: true }
                 break
             }
             default:
@@ -95,13 +94,12 @@ async function vectors(page: PDFPageProxy, matrix: TMat2D) {
 export async function readPDF(file: File, choose: (paths: number, pages: number) => Promise<'vector' | 'image' | null>) {
     const bytes = new Uint8Array(await file.arrayBuffer())
     if (!new TextDecoder().decode(bytes.subarray(0, 1024)).includes('%PDF-')) throw Error('ai')
-    const task = getDocument({ data: bytes, maxImageSize: 24_000_000 })
+    const task = getDocument({ data: bytes })
     try {
         const pdf = await task.promise
         const page = await pdf.getPage(1)
         const view = page.getViewport({ scale: 96 / 72 })
         const { width, height } = view
-        if (width > 32000 || height > 32000) throw Error('limit')
         if (/\.ai$/i.test(file.name)) {
             const text = (await page.getTextContent()).items.map(t => 'str' in t ? t.str : '').join('')
             if (/without PDF Content|Create PDF Compatible File/i.test(text.replace(/\s+/g, ' '))) throw Error('ai')

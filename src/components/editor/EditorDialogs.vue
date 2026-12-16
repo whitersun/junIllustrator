@@ -4,9 +4,10 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { Button } from '@/components/ui/button'
 import { useEditor } from '@/editor/editor'
 import { shortcuts } from '@/editor/ui'
+import BoardBackground from './BoardBackground.vue'
 const ed = useEditor()
 const { ui, ui: { t } } = ed
-const form = reactive({ name: '', width: 1200, height: 800 })
+const form = reactive({ name: '', width: 1200, height: 800, background: '#ffffff' as string | null })
 watch(() => ui.modal, m => { if (m === 'new') form.name = t('untitled') })
 function close(mode: 'image' | 'vector' | null = null) {
     if (ui.modal === 'close') ui.closing = null
@@ -34,9 +35,10 @@ function close(mode: 'image' | 'vector' | null = null) {
                     <label class="block">{{ t('name') }}<input class="field mt-2 w-full" v-model="form.name" required maxlength="120" /></label>
                     <div class="flex gap-4">
                         <label v-for="key in (['width', 'height'] as const)" :key="key" class="min-w-0 flex-1">{{ t(key) }} (px)
-                            <input type="number" min="1" max="32000" class="field mt-2 w-full" required v-model.number="form[key]" />
+                            <input type="number" min="1" class="field mt-2 w-full" required v-model.number="form[key]" />
                         </label>
                     </div>
+                    <BoardBackground v-model="form.background" />
                     <div class="flex justify-end gap-2">
                         <Button type="button" variant="outline" @click="close()">{{ t('cancel') }}</Button>
                         <Button type="submit">{{ t('create') }}</Button>

@@ -1,10 +1,10 @@
 import { Point, util, type FabricObject } from 'fabric'
-import { maskOf, setMask, type MaskStroke } from './mask.ts'
+import { maskOf, setMask, type MaskRegion, type MaskStroke } from './mask.ts'
 
-export function maskDrag(items: FabricObject[], restore: boolean, width: number) {
+export function maskDrag(items: FabricObject[], restore: boolean, width: number, region?: MaskRegion) {
     const points: number[] = []
     const targets = items.filter(o => o.visible && o.selectable && (!restore || maskOf(o).length)).map(item => {
-        const stroke: MaskStroke = { restore, width, matrix: util.invertTransform(item.calcTransformMatrix()), points }
+        const stroke: MaskStroke = { restore, width, matrix: util.invertTransform(item.calcTransformMatrix()), points, region }
         return { item, stroke, prior: maskOf(item), box: item.getBoundingRect(), started: false }
     })
     const r = width / 2

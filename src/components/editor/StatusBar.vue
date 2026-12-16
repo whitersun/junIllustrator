@@ -17,7 +17,7 @@ const measure = (value: number) => Number((value / units[ui.unit]).toFixed(1))
         <span>{{ measure(ui.board.width) }} × {{ measure(ui.board.height) }} {{ ui.unit }}</span>
         <span class="ml-4 hidden w-40 md:inline">X {{ measure(ui.cursor.x) }} &nbsp; Y {{ measure(ui.cursor.y) }}</span>
         <span class="hidden min-w-0 truncate lg:block">{{ ui.guides.length ? t('hintSnap') : ui.tool === 'pen' ? t('hintPen') : ui.tool === 'nodes' ? t('hintNodes') :
-            ['brush', 'erase', 'restore'].includes(ui.tool) ? t('sizeHint') : ui.selected ? ui.selected + ' ' + t('selected') : t('hintOpen') }}</span>
+            ui.tool === 'pipette' ? t('hintPipette') : ui.region ? t('regionHint') : ['brush', 'regionBrush', 'erase', 'restore'].includes(ui.tool) ? t('sizeHint') : ui.selected ? ui.selected + ' ' + t('selected') : t('hintOpen') }}</span>
         <div class="ml-auto flex items-center gap-1">
             <span class="mr-3 hidden items-center gap-1.5 sm:flex" :class="ui.status === 'failed' && 'text-destructive'">
                 <CheckCheck v-if="ui.status === 'saved'" class="size-4 text-emerald-600" />{{ t(ui.status) }}

@@ -4,8 +4,26 @@ import {
 } from 'fabric'
 import { maskOf, setMask, type MaskStroke } from './mask.ts'
 
-export interface Board { name: string; width: number; height: number }
-export type Item = FabricObject & { label?: string }
+export interface ArtLayer { id: string; name: string; hidden: boolean; locked: boolean }
+export interface Board {
+    name: string
+    width: number
+    height: number
+    background?: string | null
+    artLayers?: ArtLayer[]
+}
+export type Item = FabricObject & {
+    label?: string
+    membership?: { id: string; hidden: boolean; locked: boolean }
+}
+
+// Keep each object's own settings while the parent overrides its Fabric flags.
+export function applyLayer(item: Item, parent: ArtLayer) {
+    const state = item.membership ?? { hidden: !item.visible, locked: !item.selectable }
+    item.membership = { ...state, id: parent.id }
+    const selectable = !parent.locked && !state.locked
+    item.set({ visible: !parent.hidden && !state.hidden, selectable, evented: selectable })
+}
 type Shape =
     | { kind: 'rect'; w: number; h: number; rx: number; ry: number }
     | { kind: 'ellipse'; rx: number; ry: number }
@@ -15,6 +33,7 @@ type Shape =
     | { kind: 'group'; children: Layer[] }
 type Paint = string | null | ReturnType<Gradient<'linear' | 'radial'>['toObject']>
 interface Layer {
+    layerId?: string
     mask?: MaskStroke[]
     name?: string
     locked: boolean
@@ -62,7 +81,8 @@ function paint(value: Item['fill']): Paint {
 function layer(o: Item): Layer {
     return {
         mask: maskOf(o).length ? maskOf(o) : undefined,
-        name: o.label, locked: !o.selectable, hidden: !o.visible,
+        name: o.label, layerId: o.membership?.id,
+        locked: o.membership?.locked ?? !o.selectable, hidden: o.membership?.hidden ?? !o.visible,
         matrix: o.group instanceof ActiveSelection ? o.calcTransformMatrix() : o.calcOwnMatrix(),
         shape: geometry(o), fill: paint(o.fill), stroke: paint(o.stroke),
         strokeWidth: o.strokeWidth, opacity: o.opacity, fillRule: o.fillRule,
@@ -70,8 +90,8 @@ function layer(o: Item): Layer {
     }
 }
 
-export function serialize({ name, width, height }: Board, items: Item[]) {
-    return JSON.stringify({ version: 1, name, width, height, layers: items.map(layer) } satisfies Project)
+export function serialize({ name, width, height, background, artLayers }: Board, items: Item[]) {
+    return JSON.stringify({ version: 1, name, width, height, background, artLayers, layers: items.map(layer) } satisfies Project)
 }
 
 function check(ok: unknown): asserts ok {
@@ -159,8 +179,10 @@ export async function restore(l: Layer, depth = 0): Promise<Item> {
     if (l.mask !== undefined) {
         check(Array.isArray(l.mask))
         setMask(o, l.mask.map(s => {
-            check(typeof s.restore === 'boolean' && Array.isArray(s.points) && s.points.length >= 2 && s.points.length % 2 === 0)
+            check(typeof s.restore === 'boolean' && Array.isArray(s.points) && (s.region || s.points.length >= 2) && s.points.length % 2 === 0)
+            if (s.region) check(typeof s.region.d === 'string' && s.region.d.length < 2000000 && /^M[MHVZ0-9 ]+Z$/.test(s.region.d))
             return {
+                region: s.region ? { d: s.region.d, matrix: matrix(s.region.matrix) } : undefined,
                 restore: s.restore === true, width: num(s.width, 1, 500), matrix: matrix(s.matrix),
                 points: s.points.map(n => num(n)),
             }
@@ -172,8 +194,31 @@ export async function restore(l: Layer, depth = 0): Promise<Item> {
 
 export async function deserialize(json: string) {
     const p: Project = JSON.parse(json)
-    check(p.version === 1 && typeof p.name === 'string' && Array.isArray(p.layers) && p.layers.length <= 20000)
-    const board = { name: p.name.slice(0, 120), width: num(p.width, 1, 32000), height: num(p.height, 1, 32000) }
+    check(p.version === 1 && typeof p.name === 'string' && Array.isArray(p.layers))
+    check(Number.isFinite(p.width) && p.width >= 1 && Number.isFinite(p.height) && p.height >= 1)
+    const board: Board = { name: p.name.slice(0, 120), width: p.width, height: p.height }
+    if (p.background !== undefined) {
+        check(p.background === null || (typeof p.background === 'string' && /^#[\da-f]{6}$/i.test(p.background)))
+        board.background = p.background
+    }
+    const parents = new Map<string, ArtLayer>()
+    if (p.artLayers !== undefined) {
+        check(Array.isArray(p.artLayers) && p.artLayers.length > 0)
+        board.artLayers = p.artLayers.map(({ id, name, hidden, locked }) => {
+            check(typeof id === 'string' && id.length > 0 && id.length <= 64 && !parents.has(id))
+            check(typeof name === 'string' && name.trim() && typeof hidden === 'boolean' && typeof locked === 'boolean')
+            const parent = { id, name: name.slice(0, 120), hidden, locked }
+            parents.set(id, parent)
+            return parent
+        })
+    }
     const items = await Promise.all(p.layers.map(l => restore(l)))
+    if (board.artLayers) {
+        items.forEach((item, i) => {
+            const parent = parents.get(p.layers[i].layerId ?? '')
+            check(parent)
+            applyLayer(item, parent)
+        })
+    }
     return { board, items }
 }

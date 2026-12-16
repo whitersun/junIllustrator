@@ -1,5 +1,5 @@
-import { Canvas, Ellipse, IText, Path, PencilBrush, Point, Rect, type FabricObject } from 'fabric'
-import type { Tool, UI } from './ui'
+import { Canvas, Color, Ellipse, IText, Path, PencilBrush, Point, Rect, type FabricObject } from 'fabric'
+import { isMaskTool, type Tool, type UI } from './ui'
 
 function polygon(a: Point, b: Point, star: boolean) {
     const points = star ? 10 : 6
@@ -27,7 +27,7 @@ export class Drawing {
             e.preventDefault()
             this.zoom(ui.viewport.zoom * Math.exp(-e.deltaY * .0015), viewportPoint)
         })
-        canvas.on('mouse:down', ({ e, scenePoint, viewportPoint, target }) => {
+        canvas.on('mouse:down', ({ e, scenePoint, viewportPoint }) => {
             if ('button' in e && e.button !== 0) return
             if (this.space || ui.tool === 'hand') {
                 this.pan = viewportPoint
@@ -36,18 +36,11 @@ export class Drawing {
             }
             switch (ui.tool) {
                 case 'zoom': this.zoom(ui.viewport.zoom * (e.altKey ? .8 : 1.25), viewportPoint); break
-                case 'pipette':
-                    if (target && typeof target.fill === 'string') {
-                        ui.style.fill = target.fill
-                        this.pick('select')
-                    }
-                    break
                 case 'text': {
                     const text = new IText(ui.t('text'), {
                         left: scenePoint.x, top: scenePoint.y, originX: 'left', originY: 'top',
                         fontSize: ui.style.size, fontFamily: ui.style.family, fill: ui.style.fill || '#172238', strokeWidth: 0,
                     })
-                    this.pick('select')
                     canvas.add(text)
                     canvas.setActiveObject(text)
                     text.enterEditing()
@@ -108,7 +101,7 @@ export class Drawing {
         const { canvas, ui } = this
         const tool = this.space ? 'hand' : ui.tool
         canvas.selection = tool === 'select' || tool === 'nodes'
-        canvas.skipTargetFind = !canvas.selection && tool !== 'pipette'
+        canvas.skipTargetFind = !canvas.selection
         canvas.defaultCursor = tool === 'hand' ? 'grab' : tool === 'zoom' ? 'zoom-in' :
             canvas.selection ? 'default' : tool === 'text' ? 'text' : 'crosshair'
         canvas.isDrawingMode = tool === 'pencil'
@@ -120,9 +113,28 @@ export class Drawing {
     pick(tool: Tool) {
         this.cancel()
         this.ui.tool = tool
-        if (!['select', 'nodes', 'erase', 'restore', 'wand'].includes(tool)) this.canvas.discardActiveObject()
+        if (tool !== 'select' && tool !== 'nodes' && tool !== 'pipette' && !isMaskTool(tool)) this.canvas.discardActiveObject()
         this.mode()
         this.canvas.requestRenderAll()
+    }
+
+    sampleColor(point: Point) {
+        const { canvas, ui } = this
+        const { x, y } = point.transform(canvas.viewportTransform)
+        const scale = canvas.getRetinaScaling()
+        // A cropped Fabric render excludes selection handles and editor overlays.
+        const pixel = canvas.toCanvasElement(scale, {
+            left: Math.floor(x * scale) / scale, top: Math.floor(y * scale) / scale,
+            width: 1, height: 1,
+        })
+        const ctx = pixel.getContext('2d')!
+        if (ui.board.background !== null && point.x >= 0 && point.y >= 0 && point.x < ui.board.width && point.y < ui.board.height) {
+            ctx.globalCompositeOperation = 'destination-over'
+            ctx.fillStyle = ui.board.background ?? '#ffffff'
+            ctx.fillRect(0, 0, 1, 1)
+        }
+        const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data
+        if (a) return '#' + new Color([r, g, b]).toHex()
     }
 
     private replace(o: FabricObject) {
@@ -172,7 +184,8 @@ export class Drawing {
     private finish() {
         const item = this.preview
         this.preview = undefined
-        this.pick('select')
+        this.start = undefined
+        this.vertices = []
         if (item) this.canvas.setActiveObject(item)
         this.commit()
     }

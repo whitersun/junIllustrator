@@ -8,7 +8,6 @@ use std::{
 };
 use tauri::Manager;
 
-const LIMIT: usize = 64 * 1024 * 1024;
 const FORMATS: &[&str] = &[
     "ai", "pdf", "svg", "jun", "json", "png", "jpg", "jpeg", "webp",
 ];
@@ -20,24 +19,16 @@ pub(crate) struct Artwork {
 }
 
 fn read_file(path: &Path) -> Result<Vec<u8>, String> {
-    let file = File::open(path).map_err(|e| e.to_string())?;
+    let mut file = File::open(path).map_err(|e| e.to_string())?;
     if !file.metadata().map_err(|e| e.to_string())?.is_file() {
         return Err("invalid".into());
     }
     let mut bytes = Vec::new();
-    file.take((LIMIT + 1) as u64)
-        .read_to_end(&mut bytes)
-        .map_err(|e| e.to_string())?;
-    if bytes.len() > LIMIT {
-        return Err("limit".into());
-    }
+    file.read_to_end(&mut bytes).map_err(|e| e.to_string())?;
     Ok(bytes)
 }
 
 fn persist(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    if bytes.len() > LIMIT {
-        return Err("limit".into());
-    }
     let dir = path.parent().ok_or("invalid")?;
     let mut tmp = tempfile::NamedTempFile::new_in(dir).map_err(|e| e.to_string())?;
     tmp.write_all(bytes).map_err(|e| e.to_string())?;

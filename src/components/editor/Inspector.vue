@@ -4,13 +4,14 @@ import { AlignHorizontalJustifyStart, AlignHorizontalJustifyCenter, AlignHorizon
     AlignVerticalJustifyStart, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, FlipHorizontal2, FlipVertical2,
     RotateCw, Link2, Unlink2, ChevronDown, Minus, SquareDashed, PanelsTopLeft } from '@lucide/vue'
 import { useEditor } from '@/editor/editor'
-import { units, type Axis } from '@/editor/ui'
+import { units, isMaskTool, type Axis } from '@/editor/ui'
 import LayerList from './LayerList.vue'
+import BoardBackground from './BoardBackground.vue'
 import BrushSettings from './BrushSettings.vue'
+import AxisField from './AxisField.vue'
 const ed = useEditor()
 const { ui, ui: { t } } = ed
-const fields = computed<Axis[]>(() => ui.selected ? ['x', 'y', 'width', 'height'] : ['width', 'height'])
-const labels = { x: 'X', y: 'Y', width: 'W', height: 'H', angle: '°' }
+const fields = computed<Exclude<Axis, 'angle'>[]>(() => ui.selected ? ['x', 'y', 'width', 'height'] : ['width', 'height'])
 const alignments = { left: AlignHorizontalJustifyStart, center: AlignHorizontalJustifyCenter, right: AlignHorizontalJustifyEnd,
     top: AlignVerticalJustifyStart, middle: AlignVerticalJustifyCenter, bottom: AlignVerticalJustifyEnd }
 const colors = ['#102e48', '#2463eb', '#38b5bf', '#49ac6e', '#fbc447', '#ff7139', '#e93862', '#ffffff']
@@ -24,13 +25,9 @@ function resize(e: PointerEvent) {
     target.onpointermove = ev => { side.value = Math.max(245, Math.min(innerWidth * .45, innerWidth - ev.clientX, 450)) }
     target.onlostpointercapture = () => { target.onpointermove = null }
 }
-function display(key: Axis) {
-    const value = !ui.selected && (key === 'width' || key === 'height') ? ui.board[key] : ui.box[key]
-    return Number((value / (key === 'angle' ? 1 : units[ui.unit])).toFixed(2))
-}
-function change(key: Axis, el: HTMLInputElement) {
-    ed.setAxis(key, el.valueAsNumber * (key === 'angle' ? 1 : units[ui.unit]))
-    el.value = String(display(key))
+function rotate(el: HTMLInputElement) {
+    ed.setAxis('angle', el.valueAsNumber)
+    el.value = String(Number(ui.box.angle.toFixed(2)))
 }
 function paint(key: 'fill' | 'stroke', input: HTMLInputElement) {
     const hex = input.value.replace('#', '')
@@ -51,7 +48,7 @@ function number(key: 'opacity' | 'size' | 'thickness', el: HTMLInputElement) {
             {{ t('props') }} <ChevronDown :class="{ '-rotate-90': !expanded }" />
         </button>
         <div v-show="expanded" :key="ui.tool" class="max-h-[61%] shrink-0 overflow-auto">
-            <BrushSettings v-if="['brush', 'erase', 'restore', 'wand'].includes(ui.tool)" />
+            <BrushSettings v-if="ui.tool === 'brush' || isMaskTool(ui.tool)" />
             <template v-else>
             <div class="space-y-3 border-b p-4">
                 <div class="flex h-5 items-center gap-2 font-medium">
@@ -62,19 +59,17 @@ function number(key: 'opacity' | 'size' | 'thickness', el: HTMLInputElement) {
                     </select>
                 </div>
                 <div class="grid grid-cols-2 gap-2">
-                    <label v-for="k in fields" :key="k" class="field">
-                        <span>{{ labels[k] }}</span>
-                        <input type="number" :aria-label="labels[k]" step="any" :value="display(k)" @change="change(k, $event.target as HTMLInputElement)" />
-                    </label>
+                    <AxisField v-for="k in fields" :key="k" :axis="k" />
                     <template v-if="ui.selected">
-                        <label class="field"><RotateCw /><input type="number" :aria-label="t('angle')" :value="display('angle')" step="any" @change="change('angle', $event.target as HTMLInputElement)" />°</label>
+                        <label class="field"><RotateCw /><input type="number" :aria-label="t('angle')" :value="Number(ui.box.angle.toFixed(2))" step="any" @change="rotate($event.target as HTMLInputElement)" />°</label>
                         <div class="flex justify-between">
-                            <button class="icon" :aria-pressed="ui.ratio" :title="t('ratio')" @click="ui.ratio = !ui.ratio"><Link2 v-if="ui.ratio" /><Unlink2 v-else /></button>
+                            <button class="icon" :aria-pressed="ui.ratio" :title="t('ratio')" @click="ed.toggleRatio()"><Link2 v-if="ui.ratio" /><Unlink2 v-else /></button>
                             <button class="icon" :title="t('flipX')" @click="ed.action('flipX')"><FlipHorizontal2 /></button>
                             <button class="icon" :title="t('flipY')" @click="ed.action('flipY')"><FlipVertical2 /></button>
                         </div>
                     </template>
                 </div>
+                <BoardBackground v-if="!ui.selected" :key="ui.activeId" :model-value="ui.board.background" @update:model-value="ed.setBackground($event ?? null)" />
                 <div v-if="ui.selected" class="flex justify-between">
                     <button v-for="(icon, axis) in alignments" :key="axis" class="icon" :title="t(axis)" @click="ed.align(axis)"><component :is="icon" /></button>
                 </div>

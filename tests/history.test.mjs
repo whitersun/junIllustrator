@@ -6,6 +6,15 @@ import { Rect, Path, Group, ActiveSelection, Gradient } from 'fabric'
 
 const board = { name: 'Thử', width: 900, height: 450 }
 
+test('large artboards survive recovery and invalid dimensions are rejected', async () => {
+    const large = { ...board, width: 150000, height: 40000 }
+    assert.deepEqual((await deserialize(serialize(large, []))).board, large)
+    for (const value of [0, -1, null, '64000', Infinity]) {
+        await assert.rejects(deserialize(serialize({ ...board, width: value }, [])))
+        await assert.rejects(deserialize(serialize({ ...board, height: value }, [])))
+    }
+})
+
 test('undo, redo and a new edit on a previous state', () => {
     const h = new History()
     h.reset('a')

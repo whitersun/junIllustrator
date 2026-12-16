@@ -12,6 +12,12 @@ export function bindKeys(editor: Editor) {
         if (ui.busy || ui.modal || e.target instanceof HTMLTextAreaElement ||
             e.target instanceof HTMLSelectElement || document.querySelector('[role="menu"]')) return
         const key = e.key.toLowerCase()
+        if ((ui.selecting || ui.region) && (key === 'escape' || ((e.ctrlKey || e.metaKey) && key === 'd'))) {
+            e.preventDefault()
+            editor.regions.clear()
+            return
+        }
+        if (ui.selecting) return
         if (key === 'alt' && !e.repeat) editor.snapping.bypass(true)
         if (e.ctrlKey || e.metaKey) {
             const shifted: Record<string, Key> = { z: 'redo', g: 'ungroup', o: 'import' }
@@ -23,7 +29,7 @@ export function bindKeys(editor: Editor) {
             return
         }
         if (e.altKey) return
-        if (['brush', 'erase', 'restore'].includes(ui.tool) && (key === '[' || key === ']')) {
+        if (['brush', 'erase', 'restore', 'regionBrush'].includes(ui.tool) && (key === '[' || key === ']')) {
             e.preventDefault()
             const size = ui.brush.size
             const step = size <= 10 ? 1 : size < 50 ? 2 : 5
@@ -33,9 +39,14 @@ export function bindKeys(editor: Editor) {
         const tool = (Object.keys(shortcuts) as Tool[]).find(k => shortcuts[k].toLowerCase() === key)
         if (tool) editor.pick(tool)
         else if (key === ' ') { e.preventDefault(); editor.drawing.setSpace(true) }
-        else if (key === 'escape') editor.select([])
+        else if (key === 'escape' && ui.tool === 'pipette') editor.finishPipette()
+        else if (key === 'escape') editor.select([], ui.tool)
         else if (key === 'enter') editor.drawing.finishPen()
-        else if (key === 'delete' || key === 'backspace') void editor.action('delete')
+        else if (key === 'delete' || key === 'backspace') {
+            e.preventDefault()
+            if (!ui.region && (ui.tool === 'regionBrush' || (ui.tool === 'wand' && ui.byRegion))) return
+            void editor.action('delete')
+        }
         else if (key === '+' || key === '=') editor.drawing.zoom(ui.viewport.zoom * 1.25)
         else if (key === '-') editor.drawing.zoom(ui.viewport.zoom * .8)
         else if (key === 'x') editor.appearance({ fill: ui.style.stroke, stroke: ui.style.fill })

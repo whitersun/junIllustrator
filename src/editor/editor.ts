@@ -7,14 +7,16 @@ import { toast } from 'vue-sonner'
 import { exportPNG, exportSVG, readArtwork } from '@/io/artwork'
 import { native, openNative, writeFile } from '@/io/files'
 import { loadSession, saveSession } from '@/io/session'
-import { deserialize, serialize, type Board, type Item } from './model'
+import { applyLayer, deserialize, serialize, type Board, type Item } from './model'
+import { LayerManager, type LayerAction } from './layers'
 import { Documents, type DocumentTab } from './documents'
 import { pathControls } from './anchors'
 import { setResizeCursors } from './resizeCursor'
 import { Drawing } from './tools'
 import { DragSnapping } from './snapping'
 import { distributeMask, maskOf, setMask } from './mask'
-import type { UI, Axis, Key, Tool } from './ui'
+import { isMaskTool, type UI, type Axis, type Key, type Tool } from './ui'
+import { Regions } from './regions'
 
 type Artwork = { board: Board; items: Item[] }
 const color = (value: Item['fill']) => typeof value === 'string' && value && value !== 'transparent'
@@ -35,24 +37,28 @@ export class Editor {
     canvas!: Canvas
     drawing!: Drawing
     snapping!: DragSnapping
+    private layers!: LayerManager
     input?: HTMLInputElement
     private placeNext = false
     private docs = new Documents()
     private get history() { return this.docs.current.history }
     private clipboard = ''
     private nodeTarget?: Path
+    private pipetteReturn: 'select' | 'brush' = 'select'
     private storageRevision = 0
     private draftTimer?: number
     pdf = { count: 0, pages: 0, resolve: (_mode: 'vector' | 'image' | null) => {} }
 
-    constructor(readonly ui: UI) {}
+    readonly regions: Regions
+    constructor(readonly ui: UI) { this.regions = new Regions(ui) }
 
     async mount(el: HTMLCanvasElement) {
         const c = this.canvas = new Canvas(el, {
             preserveObjectStacking: true, selectionColor: '#2463eb15', selectionBorderColor: '#2463eb',
-            perPixelTargetFind: true, targetFindTolerance: 3, stopContextMenu: true,
+            perPixelTargetFind: true, targetFindTolerance: 3, stopContextMenu: true, uniformScaling: this.ui.ratio,
         })
         this.drawing = new Drawing(c, this.ui, () => this.commit(), () => this.view())
+        this.layers = new LayerManager(c, this.ui)
         this.snapping = new DragSnapping(c, this.ui, () => this.geometry())
         c.on('object:added', ({ target }) => {
             target.set({
@@ -75,8 +81,17 @@ export class Editor {
             this.commit()
             if (revision === this.storageRevision && this.ui.status === 'saving') this.persist()
         })
-        for (const event of ['object:scaling', 'object:rotating'] as const)
-            c.on(event, () => this.geometry())
+        c.on('object:rotating', () => this.geometry())
+        c.on('object:scaling', ({ target, transform }) => {
+            // Fabric applies uniformScaling only to corners. Keep side handles in sync as well.
+            if (this.ui.ratio) {
+                const { original, corner } = transform
+                if (corner === 'ml' || corner === 'mr') target.set('scaleY', original.scaleY * target.scaleX / original.scaleX)
+                if (corner === 'mt' || corner === 'mb') target.set('scaleX', original.scaleX * target.scaleY / original.scaleY)
+            }
+            target.setCoords()
+            this.geometry()
+        })
         const { morning } = await import('./example')
         try {
             const saved = await loadSession()
@@ -103,6 +118,7 @@ export class Editor {
         tab.view = { zoom: c.getZoom(), centerX: center.x, centerY: center.y }
         const selected = new Set(c.getActiveObjects())
         tab.selection = c.getObjects().flatMap((item, i) => selected.has(item) ? [i] : [])
+        tab.activeLayer = this.ui.activeLayer
         this.pick('select')
         c.discardActiveObject()
         clearTimeout(this.draftTimer)
@@ -113,6 +129,7 @@ export class Editor {
         const c = this.canvas
         this.docs.current = tab
         this.ui.board = board
+        this.ui.activeLayer = tab.activeLayer
         this.ui.activeId = tab.id
         this.ui.tabs = this.docs.list
         c.add(...items)
@@ -201,6 +218,7 @@ export class Editor {
     }
 
     commit(maskEdit = false) {
+        this.layers.collect()
         const indices = maskEdit ? this.ui.layers.filter(l => l.active).map(l => l.index) : undefined
         if (this.history.commit(serialize(this.ui.board, this.canvas.getObjects()), indices)) this.persist()
         this.canvas.requestRenderAll()
@@ -211,6 +229,8 @@ export class Editor {
         if (this.ui.busy) return
         const tool = this.ui.tool
         const targets = this.history.maskTargets(redo)
+        const region = this.regions.selection
+        const keepArea = region && targets?.length === 1 && this.canvas.item(targets[0]) === region.item
         if (redo ? !this.history.canRedo : !this.history.canUndo) return
         this.pick('select')
         const value = this.history.step(redo)
@@ -225,8 +245,9 @@ export class Editor {
             this.ui.board = board
             c.add(...items)
             if (resize) this.fit()
-            if (tool === 'brush') this.pick(tool)
-            if (tool === 'erase' || tool === 'restore') this.select((targets ?? []).map(i => items[i]), tool)
+            if (isMaskTool(tool)) this.select((targets ?? []).map(i => items[i]), tool)
+            else this.pick(tool)
+            if (keepArea) this.regions.selection = { ...region, item: items[targets[0]] }
             this.persist()
             this.sync()
         } catch {
@@ -250,9 +271,32 @@ export class Editor {
     }
 
     pick(tool: Tool) {
+        if (tool === 'pipette' && this.ui.tool !== 'pipette') {
+            this.pipetteReturn = this.ui.tool === 'brush' ? 'brush' : 'select'
+        }
+        if (!isMaskTool(tool)) this.regions.clear()
         this.snapping.clear()
         this.drawing.pick(tool)
         this.sync()
+    }
+
+    finishPipette(point?: Point) {
+        if (point) {
+            const hex = this.drawing.sampleColor(point)
+            if (!hex) return
+            const targets = this.canvas.getActiveObjects().filter(o => !(o instanceof Group || o instanceof FabricImage))
+            if (targets.length) {
+                for (const o of targets) {
+                    const strokeOnly = (!o.fill || o.fill === 'transparent') && o.stroke
+                    o.set(strokeOnly ? 'stroke' : 'fill', hex)
+                }
+                this.commit()
+            } else {
+                this.ui.style.fill = hex
+                this.ui.brush.color = hex
+            }
+        }
+        this.pick(this.pipetteReturn)
     }
 
     private geometry() {
@@ -266,6 +310,8 @@ export class Editor {
         const { ui, canvas: c } = this
         const selected = new Set(c.getActiveObjects())
         const active = c.getActiveObject()
+        this.regions.sync(active)
+        this.layers.sync(active)
         ui.selected = selected.size
         ui.type = active ? kind(active) : 'board'
         ui.undo = this.history.canUndo
@@ -281,6 +327,7 @@ export class Editor {
             this.nodeTarget = active
         }
         ui.layers = c.getObjects().map((o: Item, index) => ({
+            parentId: o.membership?.id,
             index, type: kind(o), active: selected.has(o), visible: o.visible, locked: !o.selectable, masked: !!maskOf(o).length,
             name: o.label || (o instanceof IText ? o.text : undefined),
             color: color(o instanceof Group ? o.item(0)?.fill : o.fill) || color(o.stroke),
@@ -313,34 +360,77 @@ export class Editor {
     row(index: number, multi: boolean) {
         const o = this.canvas.item(index)
         const list = this.canvas.getActiveObjects()
-        const tool = ['erase', 'restore', 'wand'].includes(this.ui.tool) ? this.ui.tool : 'select'
+        const tool = isMaskTool(this.ui.tool) ? this.ui.tool : 'select'
         this.select(!multi ? [o] : list.includes(o) ? list.filter(i => i !== o) : [...list, o], tool)
+    }
+
+    setBackground(value: string | null) {
+        if (value !== null && !/^#[\da-f]{6}$/i.test(value)) return
+        this.drawing.cancel()
+        this.ui.board.background = value
+        this.commit()
+    }
+
+    newLayer() {
+        this.select([], this.ui.tool)
+        this.layers.create()
+        this.commit()
+    }
+
+    focusLayer(id: string) {
+        this.select([], this.ui.tool)
+        this.ui.activeLayer = id
+    }
+
+    editLayer(id: string, action: LayerAction, name?: string) {
+        this.focusLayer(id)
+        this.layers.edit(id, action, name)
+        this.commit()
     }
 
     layer(index: number, action: 'lock' | 'hide' | 'rename' | 'up' | 'down', name?: string) {
         const c = this.canvas
         const o: Item = c.item(index)
         if (!o) return
-        if (action === 'lock' || action === 'hide') c.discardActiveObject()
-        if (action === 'lock') o.set({ selectable: !o.selectable, evented: !o.selectable })
-        if (action === 'hide') o.set({ visible: !o.visible })
+        const parent = this.ui.board.artLayers?.find(l => l.id === o.membership?.id)
+        if (parent?.locked || parent?.hidden) return
+        this.drawing.cancel()
+        if (action === 'lock' || action === 'hide') {
+            c.discardActiveObject()
+            if (parent && o.membership) {
+                const key = action === 'lock' ? 'locked' : 'hidden'
+                o.membership[key] = !o.membership[key]
+                applyLayer(o, parent)
+            } else if (action === 'lock') o.set({ selectable: !o.selectable, evented: !o.selectable })
+            else o.set({ visible: !o.visible })
+        }
         if (action === 'rename') o.label = name?.trim() || undefined
-        if (action === 'up') c.bringObjectForward(o)
-        if (action === 'down') c.sendObjectBackwards(o)
+        if (action === 'up' || action === 'down') {
+            const to = index + (action === 'up' ? 1 : -1)
+            const neighbor: Item | undefined = c.item(to)
+            if (neighbor && neighbor.membership?.id === o.membership?.id) c.moveObjectTo(o, to)
+        }
         this.commit()
     }
 
+    toggleRatio() {
+        this.ui.ratio = !this.ui.ratio
+        this.canvas.uniformScaling = this.ui.ratio
+        this.canvas.uniScaleKey = this.ui.ratio ? undefined : 'shiftKey'
+    }
+
     setAxis(axis: Axis, value: number) {
-        if (!Number.isFinite(value) || Math.abs(value) > 100000) return
+        if (!Number.isFinite(value)) return
         const o = this.canvas.getActiveObject()
         if (!o) {
-            if ((axis === 'width' || axis === 'height') && value >= 1 && value <= 32000) {
+            if ((axis === 'width' || axis === 'height') && value >= 1) {
                 this.ui.board[axis] = value
                 this.fit()
                 this.commit()
             }
             return
         }
+        if (Math.abs(value) > 100000) return
         const box = o.getBoundingRect()
         if (axis === 'angle') o.rotate(value)
         else if (axis === 'x') o.left += value - box.left
@@ -395,6 +485,12 @@ export class Editor {
     }
 
     async action(key: Key) {
+        if (key === 'deselect') return this.regions.clear()
+        if (this.ui.selecting) return
+        if (key === 'hideRegion' || key === 'showRegion' || (key === 'delete' && this.ui.region)) {
+            if (this.regions.apply(key === 'showRegion')) this.commit(true)
+            return
+        }
         const c = this.canvas
         const list = c.getActiveObjects()
         const active = c.getActiveObject()
@@ -431,6 +527,7 @@ export class Editor {
                 if (list.length < 2) return
                 c.discardActiveObject()
                 c.remove(...list)
+                for (const o of list as Item[]) delete o.membership
                 const g = new Group(list)
                 c.add(g)
                 this.select([g])
@@ -464,7 +561,7 @@ export class Editor {
         this.ui.busy = true
         try {
             const { items } = await deserialize(json)
-            items.forEach(o => { o.left += 16; o.top += 16 })
+            items.forEach(o => { delete o.membership; o.left += 16; o.top += 16 })
             this.canvas.add(...items)
             this.select(items)
             this.commit()
@@ -480,6 +577,7 @@ export class Editor {
         const factor = Math.min(1, width / board.width, height / board.height)
         const offset = new Point((width - factor * board.width) / 2, (height - factor * board.height) / 2)
         for (const item of items) {
+            delete item.membership
             util.addTransformToObject(item, [factor, 0, 0, factor, offset.x, offset.y])
         }
         this.canvas.add(...items)
@@ -507,12 +605,13 @@ export class Editor {
             }
         } catch (error) {
             const code = error instanceof Error ? error.message : error
-            toast.error(this.ui.t(code === 'ai' || code === 'limit' || code === 'format' ? code : 'invalid'))
+            toast.error(this.ui.t(code === 'ai' || code === 'format' ? code : 'invalid'))
         } finally { this.ui.busy = false }
     }
 
     async save(format: 'jun' | 'svg' | 'png') {
-        if (this.ui.busy) return
+        if (this.ui.busy || this.ui.selecting) return
+        const region = this.regions.selection
         const active = this.canvas.getActiveObjects()
         const tool = this.ui.tool
         this.pick('select')
@@ -531,10 +630,12 @@ export class Editor {
                 toast.success(this.ui.t('out'))
             }
         } catch (error) {
-            toast.error(this.ui.t(error instanceof Error && error.message === 'limit' ? 'limit' : 'error'))
+            toast.error(this.ui.t(error instanceof Error && error.message === 'png' ? 'pngError' : 'error'))
         } finally {
             if (active.length) this.select(active)
             this.pick(tool)
+            this.regions.selection = region
+            this.regions.sync(this.canvas.getActiveObject())
             this.ui.busy = false
         }
     }

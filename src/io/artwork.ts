@@ -2,7 +2,7 @@ import DOMPurify from 'dompurify'
 import { layerSVG } from '@/editor/mask'
 import { FabricImage, FabricText, IText, loadSVGFromString, util, type Canvas } from 'fabric'
 import { deserialize, serialize, type Board, type Item } from '@/editor/model'
-import { dataURL, limit } from './files'
+import { dataURL } from './files'
 import type { readPDF } from './pdf'
 
 async function svg(text: string) {
@@ -17,7 +17,6 @@ async function svg(text: string) {
     const root = doc.documentElement
     if (root.localName !== 'svg' || doc.querySelector('parsererror')) throw Error('invalid')
     const nodes = doc.querySelectorAll('*')
-    if (nodes.length > 20000) throw Error('limit')
     for (const el of nodes) {
         if (el.localName === 'style' && /@|url\s*\(|\\/i.test(el.textContent ?? '')) el.remove()
         for (const a of [...el.attributes]) {
@@ -42,14 +41,20 @@ async function svg(text: string) {
         } else items.push(o)
     }
     if (!items.length) throw Error('invalid')
-    const boxes = items.map(o => o.getBoundingRect())
-    const width = result.options.width || Math.max(...boxes.map(b => b.left + b.width))
-    const height = result.options.height || Math.max(...boxes.map(b => b.top + b.height))
+    let right = 0, bottom = 0
+    if (!result.options.width || !result.options.height) {
+        for (const item of items) {
+            const box = item.getBoundingRect()
+            right = Math.max(right, box.left + box.width)
+            bottom = Math.max(bottom, box.top + box.height)
+        }
+    }
+    const width = result.options.width || right
+    const height = result.options.height || bottom
     return { width, height, items }
 }
 
 export async function readArtwork(file: File, choose: Parameters<typeof readPDF>[1]) {
-    if (file.size > limit) throw Error('limit')
     const ext = file.name.split('.').pop()?.toLowerCase()
     const name = file.name.replace(/\.[^.]+$/, '').slice(0, 120)
     if (ext === 'jun' || ext === 'json') return deserialize(await file.text())
@@ -69,18 +74,29 @@ export async function readArtwork(file: File, choose: Parameters<typeof readPDF>
     return deserialize(serialize({ name, width, height }, items))
 }
 
-export function exportSVG(canvas: Canvas, { width, height }: Board) {
+export function exportSVG(canvas: Canvas, { width, height, background }: Board) {
     const visible = canvas.getObjects().filter(o => o.visible)
-    const xml = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">\n${visible.map((o, i) => layerSVG(o, 'jun-mask-' + i)).join('')}\n</svg>`
+    const paper = background ? `<rect width="${width}" height="${height}" fill="${background}"/>\n` : ''
+    const xml = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">\n${paper}${visible.map((o, i) => layerSVG(o, 'jun-mask-' + i)).join('')}\n</svg>`
     return new Blob([xml], { type: 'image/svg+xml' })
 }
 
-export async function exportPNG(canvas: Canvas, { width, height }: Board) {
-    if (width * height > 24_000_000 || Math.max(width, height) > 16384) throw Error('limit')
+export async function exportPNG(canvas: Canvas, { width, height, background }: Board) {
     const zoom = canvas.getZoom()
     const [, , , , left, top] = canvas.viewportTransform
     const out = canvas.toCanvasElement(1 / zoom, {
         left, top, width: (Math.round(width) + .0001) * zoom, height: (Math.round(height) + .0001) * zoom,
     })
-    return new Promise<Blob>((resolve, reject) => out.toBlob(blob => blob ? resolve(blob) : reject(Error('invalid'))))
+    try {
+        if (out.width !== Math.round(width) || out.height !== Math.round(height)) throw Error('png')
+        if (background) {
+            const ctx = out.getContext('2d')!
+            ctx.globalCompositeOperation = 'destination-over'
+            ctx.fillStyle = background
+            ctx.fillRect(0, 0, out.width, out.height)
+        }
+        return await new Promise<Blob>((resolve, reject) => out.toBlob(blob => blob ? resolve(blob) : reject(Error('png'))))
+    } finally {
+        out.width = out.height = 0
+    }
 }

@@ -5,6 +5,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuShortc
 import { Button } from '@/components/ui/button'
 import { useEditor } from '@/editor/editor'
 import type { Key } from '@/editor/ui'
+import QuickControls from './QuickControls.vue'
 
 const ed = useEditor()
 const { ui, ui: { t } } = ed
@@ -13,7 +14,7 @@ const menus = computed((): { name: Key; rows: Entry[] }[] => [
     { name: 'file', rows: [['new', 'Ctrl N'], ['open', 'Ctrl O'], ['import', 'Ctrl ⇧ O'], ['save', 'Ctrl S'], ['sample']] },
     { name: 'edit', rows: [['undo', 'Ctrl Z', !ui.undo], ['redo', 'Ctrl ⇧ Z', !ui.redo],
         ['cut', 'Ctrl X', !ui.selected], ['copy', 'Ctrl C', !ui.selected], ['paste', 'Ctrl V', !ui.clipboard],
-        ['duplicate', 'Ctrl D', !ui.selected], ['delete', 'Del', !ui.selected], ['selectAll', 'Ctrl A']] },
+        [ui.region ? 'deselect' : 'duplicate', 'Ctrl D', !ui.selected], [ui.region ? 'hideRegion' : 'delete', 'Del', !ui.selected], ['selectAll', 'Ctrl A']] },
     { name: 'object', rows: [['group', 'Ctrl G', ui.selected < 2], ['ungroup', 'Ctrl ⇧ G', ui.selected !== 1 || ui.type !== 'group'],
         ['up', '', ui.selected !== 1], ['down', '', ui.selected !== 1], ['lock', '', ui.selected !== 1], ['hide', '', ui.selected !== 1]] },
     { name: 'view', rows: [['fit', 'Ctrl 0'], ['snapping'], ['grid'], ['rulers'], ['panel'], [ui.dark ? 'light' : 'dark']] },
@@ -41,6 +42,7 @@ const menus = computed((): { name: Key; rows: Entry[] }[] => [
                 </DropdownMenuContent>
             </DropdownMenu>
         </nav>
+        <QuickControls />
         <div class="flex shrink-0 items-center gap-1">
             <button class="icon max-sm:hidden" :disabled="!ui.undo" :title="t('undo') + ' (Ctrl Z)'" @click="ed.step()"><Undo2 /></button>
             <button class="icon max-sm:hidden" :disabled="!ui.redo" :title="t('redo') + ' (Ctrl Shift Z)'" @click="ed.step(true)"><Redo2 /></button>

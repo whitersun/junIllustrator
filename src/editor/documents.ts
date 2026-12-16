@@ -12,6 +12,7 @@ export class DocumentTab {
     private saved: string | null
     view?: View
     selection: number[] = []
+    activeLayer = ''
 
     constructor(name: string, project: string, id = crypto.randomUUID().replace(/-/g, ''), dirty = false) {
         this.id = id

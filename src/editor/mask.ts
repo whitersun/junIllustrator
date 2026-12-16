@@ -1,6 +1,12 @@
 import { Group, Rect, util, type FabricObject, type TMat2D } from 'fabric'
 
+export interface MaskRegion {
+    d: string
+    matrix: TMat2D
+}
+
 export interface MaskStroke {
+    region?: MaskRegion
     restore: boolean
     width: number
     matrix: TMat2D
@@ -18,10 +24,22 @@ export class LayerMask extends Rect {
     }
 
     override drawObject(ctx: CanvasRenderingContext2D) {
-        for (const { points, width, matrix, restore } of this.strokes) {
+        for (const { points, width, matrix, restore, region } of this.strokes) {
             ctx.save()
-            ctx.transform(...matrix)
             ctx.globalCompositeOperation = restore ? 'destination-out' : 'source-over'
+            if (region) {
+                const original = ctx.getTransform()
+                ctx.transform(...region.matrix)
+                const path = new Path2D(region.d)
+                if (!points.length) {
+                    ctx.fill(path, 'evenodd')
+                    ctx.restore()
+                    continue
+                }
+                ctx.clip(path, 'evenodd')
+                ctx.setTransform(original)
+            }
+            ctx.transform(...matrix)
             ctx.lineCap = ctx.lineJoin = 'round'
             ctx.lineWidth = width
             ctx.beginPath()
@@ -54,6 +72,7 @@ export function distributeMask(group: Group) {
         const inverse = util.invertTransform(child.calcOwnMatrix())
         setMask(child, [...maskOf(child), ...strokes.map(s => ({
             ...s, matrix: util.multiplyTransformMatrices(inverse, s.matrix),
+            region: s.region && { ...s.region, matrix: util.multiplyTransformMatrices(inverse, s.region.matrix) },
         }))])
     }
 }
@@ -71,12 +90,19 @@ export function layerSVG(item: FabricObject, id: string): string {
         try { content = item.toSVG() } finally { item.clipPath = clip }
     }
     if (!(clip instanceof LayerMask)) return content
-    const paths = clip.strokes.map(s => {
+    const paths = clip.strokes.map((s, index) => {
         const matrix = util.multiplyTransformMatrices(item.calcOwnMatrix(), s.matrix)
         const color = s.restore ? 'white' : 'black'
         const transform = `transform="matrix(${matrix.join(' ')})"`
-        if (s.points.length === 2) return `<circle ${transform} cx="${s.points[0]}" cy="${s.points[1]}" r="${s.width / 2}" fill="${color}"/>`
-        return `<path ${transform} d="M${s.points.join(' ')}" stroke="${color}" stroke-width="${s.width}" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`
+        const mark = s.points.length === 2
+            ? `<circle ${transform} cx="${s.points[0]}" cy="${s.points[1]}" r="${s.width / 2}" fill="${color}"/>`
+            : `<path ${transform} d="M${s.points.join(' ')}" stroke="${color}" stroke-width="${s.width}" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`
+        if (!s.region) return mark
+        const m = util.multiplyTransformMatrices(item.calcOwnMatrix(), s.region.matrix)
+        const area = `<path transform="matrix(${m.join(' ')})" d="${s.region.d}" fill="${color}" fill-rule="evenodd" clip-rule="evenodd"/>`
+        if (!s.points.length) return area
+        const clipId = id + '-region-' + index
+        return `<clipPath id="${clipId}">${area}</clipPath><g clip-path="url(#${clipId})">${mark}</g>`
     }).join('')
     const center = item.getRelativeCenterPoint()
     const radius = Math.hypot(item.getScaledWidth(), item.getScaledHeight()) + 2

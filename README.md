@@ -18,7 +18,19 @@ Jun mặc định dùng giao diện tối. Bấm biểu tượng mặt trời ho
 1. Chọn thuyền trong tranh mẫu. Kéo để di chuyển hoặc kéo tay nắm để thay đổi kích thước và xoay. Dùng **Ctrl + Shift + G** để sửa riêng từng chi tiết của nhóm.
 2. Chọn **Tệp → Tạo mới** để bắt đầu với bảng vẽ trống. Chọn đơn vị trong bảng thuộc tính. Kích thước lưu theo px, quy ước 96 px mỗi inch.
 3. Thả một hoặc nhiều tệp vào cửa sổ. Mỗi tệp mở trong một tab riêng. **Shift + thả** hoặc **Tệp → Chèn vào tài liệu** sẽ đặt các hình vào giữa bảng vẽ hiện tại và thu nhỏ nếu cần.
-4. Dùng **Ctrl + S** để lưu một bản .jun có thể sửa tiếp. Chọn **Xuất** để lấy SVG hoặc PNG nền trong suốt. Hình nằm ngoài bảng vẽ có thể bị cắt khi hiển thị tệp xuất. Lớp ẩn chỉ được giữ trong .jun.
+4. Dùng **Ctrl + S** để lưu một bản .jun có thể sửa tiếp. Chọn **Xuất** để lấy SVG hoặc PNG theo màu nền đã chọn. Hình nằm ngoài bảng vẽ có thể bị cắt khi hiển thị tệp xuất. Lớp ẩn chỉ được giữ trong .jun.
+
+## Lớp và màu nền
+
+Nhấn **+** trong bảng **Lớp** để tạo lớp trống. Nếu tài liệu đã có hình và chưa chia lớp, Jun đưa các hình cũ vào **Lớp 1** và chọn **Lớp 2** để vẽ tiếp. Nhấp tên lớp để chọn nơi vẽ, nhấp đúp để đổi tên. Chọn tên lớp rồi dùng mũi tên để đổi thứ tự hoặc thùng rác để xóa cả lớp. Khi một hình đang được chọn, các nút này chỉ tác động đến hình đó.
+
+Chọn **Màu nền** khi tạo bảng vẽ hoặc nhấn **V** rồi **Esc** để chỉnh nền trong **Thuộc tính → Bảng vẽ**. Nhấp ô màu, nhập mã HEX hoặc chọn ô caro để xuất nền trong suốt. Bảng vẽ mới mặc định có nền trắng. Tài liệu cũ chưa đặt màu nền vẫn hiển thị nền trắng và xuất nền trong suốt.
+
+## Thanh công cụ nhanh
+
+Khi cửa sổ đủ rộng, phần giữa thanh trên hiển thị các thao tác theo công cụ hiện tại. Chọn một hình để chỉnh **W**, **H** và khóa tỷ lệ. Mặc định hai chiều độc lập. Kéo một góc để thay đổi cả hai chiều hoặc kéo cạnh để đổi một chiều. Khi khóa tỷ lệ, kéo cạnh, kéo góc và nhập kích thước đều giữ tỷ lệ hiện tại. Khi đang mở khóa, giữ **Shift** trong lúc kéo góc để tạm giữ tỷ lệ.
+
+Sau khi vẽ một hình hoặc kết thúc đường bút, công cụ vẫn hoạt động để vẽ tiếp. Bấm mũi tên hoặc nhấn **V** để quay về chế độ chọn. **Esc** hủy nét đang vẽ hoặc bỏ chọn.
 
 ## Quản lý tab
 
@@ -40,7 +52,16 @@ Chọn một hoặc nhiều lớp trong bảng **Lớp**. Nhấn **E** và quét
 
 Giữ **Alt** khi bắt đầu quét để đổi tạm giữa xóa và khôi phục. Nhấn **Esc** trong lúc kéo để hủy nét. Mỗi lần nhả chuột tạo một bước hoàn tác. Lưu **.jun** để giữ hình gốc và các nét mặt nạ cho lần sửa sau. PNG và SVG hiển thị kết quả, nhưng khi nhập lại SVG, Jun chưa đọc mặt nạ.
 
-Nhấn **W** rồi nhấp lên hình để chọn các đối tượng tương tự. Trong **Thuộc tính**, chọn so sánh theo màu tô, màu viền, độ dày viền hoặc độ đục. Với màu đơn, ngưỡng sai lệch áp dụng riêng cho mỗi kênh RGB. Giữ **Shift** để thêm vào vùng chọn và **Alt** để bớt. Đũa thần chọn cả đối tượng. Để chọn theo màu bên trong một nhóm, hãy tách nhóm trước.
+## Chọn vùng để tạo mặt nạ
+
+1. Chọn lớp cần sửa. Dùng **W** để nhấp lần lượt vào các vùng màu hoặc **Q** để tô nhiều vùng rời nhau. Mặc định **Thêm** giữ các vùng đã chọn trên cùng một lớp, kể cả khi đổi giữa hai công cụ. Đường viền nét đứt đánh dấu từng vùng.
+2. Trong **Thuộc tính**, dùng **Bớt** để loại một phần khỏi vùng chọn hoặc **Chọn mới** để thay toàn bộ vùng chọn ở lần nhấp hoặc nét cọ tiếp theo. Giữ **Shift** để tạm thêm, **Alt** (Option trên macOS) để tạm bớt.
+3. Bấm **Xóa vùng** hoặc **Delete** để ẩn tất cả các vùng đã chọn trong một bước. Bấm **Khôi phục vùng** để hiện lại. Có thể chuyển sang **E** hoặc **R** để quét từng phần trong đường viền. Đũa thần lấy màu từ nội dung gốc của lớp nên có thể chọn lại phần đã ẩn.
+4. Nhấn **Esc** hoặc **Ctrl + D** để bỏ đường viền. Vùng đã xóa vẫn nằm trong mặt nạ của lớp. Chuyển sang lớp khác cũng kết thúc vùng chọn hiện tại.
+
+Ở chế độ **Tự động**, đũa thần chọn vùng màu trên ảnh hoặc nhóm và chọn các hình vector tương tự trên các lớp đơn. Đổi sang **Vùng màu** để chọn bên trong một lớp vector. Bật **Vùng liền kề** để chỉ chọn phần màu nối liền điểm nhấp. Khi tắt, các mảng cùng màu trên lớp cũng được chọn. Tăng **Sai lệch** để lấy thêm các sắc độ gần nhau. Với lớp lớn, Jun lấy mẫu tối đa khoảng 4 triệu điểm, tối đa 4.096 điểm mỗi chiều, nên viền chọn có thể mất chi tiết nhỏ. Hình gốc giữ nguyên độ phân giải.
+
+Ở chế độ **Theo đối tượng**, có thể so sánh màu tô, màu viền, độ dày viền hoặc độ đục. Khi chọn cả đối tượng, phím **Delete** sẽ xóa đối tượng đó.
 
 ## Nhập AI và PDF
 
@@ -48,7 +69,7 @@ Trong Illustrator, bật [Create PDF Compatible File](https://helpx.adobe.com/il
 
 Chưa đọc cấu trúc riêng của Illustrator, AI cũ dạng PostScript hoặc AI thiếu phần PDF. Chưa bảo toàn lớp gốc, chữ, ảnh nhúng, clipping mask, màu in và hiệu ứng trong chế độ vector PDF. Nếu cần giữ chữ dạng hình, có thể chuyển chữ thành outline trên bản sao trước khi xuất. Không ghi tệp AI.
 
-Các định dạng nhập khác gồm SVG cơ bản, PNG, JPG, WebP và dự án Jun dạng JSON. Trình nhập SVG loại bỏ mã thực thi và tham chiếu ảnh ngoài. Nhóm SVG được tách thành các hình. Tài liệu có một bảng vẽ. Giới hạn tệp 64 MiB, mỗi chiều tối đa 32.000 px. PNG xuất tối đa 24 triệu điểm ảnh và 16.384 px mỗi chiều.
+Các định dạng nhập khác gồm SVG cơ bản, PNG, JPG, WebP và dự án Jun dạng JSON. Trình nhập SVG loại bỏ mã thực thi và tham chiếu ảnh ngoài. Nhóm SVG được tách thành các hình. Tài liệu có một bảng vẽ. Khả năng mở tệp lớn và xuất PNG phụ thuộc vào bộ nhớ thiết bị và kích thước canvas mà trình duyệt hoặc WebView hỗ trợ.
 
 ## Phím tắt
 
@@ -57,7 +78,7 @@ Các định dạng nhập khác gồm SVG cơ bản, PNG, JPG, WebP và dự á
 | V, A | Chọn, chỉnh điểm trên đường |
 | M, L, Y, S | Chữ nhật, elip, đa giác, sao |
 | P, N, T | Bút nối điểm, bút chì, chữ |
-| B, E, R, W | Cọ vẽ, cọ xóa, cọ khôi phục, đũa thần |
+| B, E, R, W, Q | Cọ vẽ, cọ xóa, cọ khôi phục, đũa thần, cọ chọn vùng |
 | [ và ] | Giảm và tăng cỡ cọ |
 | Enter, Esc | Kết thúc đường, hủy thao tác |
 | H hoặc Space + kéo | Di chuyển góc nhìn |

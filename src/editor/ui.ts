@@ -1,11 +1,28 @@
 import { defineStore } from 'pinia'
-import { ref, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
+import type { MaskRegion } from './mask'
 import type { Board } from './model'
 import type { TabInfo } from './documents'
 import type { Attribute, BrushSettings } from './brushes'
 import type { Guide } from './snapping'
 
 const messages = {
+    layer: ['Lớp', 'Layer'], newLayer: ['Tạo lớp mới', 'New layer'], deleteLayer: ['Xóa lớp', 'Delete layer'],
+    collapseLayer: ['Thu gọn lớp', 'Collapse layer'], expandLayer: ['Mở rộng lớp', 'Expand layer'],
+    background: ['Màu nền', 'Background'], transparent: ['Trong suốt', 'Transparent'],
+    chooseBackground: ['Chọn màu nền', 'Choose background color'],
+    defaultBackground: ['Nền trắng khi xem, trong suốt khi xuất', 'White preview, transparent export'],
+    regionBrush: ['Cọ chọn vùng', 'Selection brush'], region: ['Vùng màu', 'Color region'], auto: ['Tự động', 'Auto'],
+    byObject: ['Theo đối tượng', 'By object'], contiguous: ['Vùng liền kề', 'Contiguous'],
+    hideRegion: ['Xóa vùng', 'Erase area'], showRegion: ['Khôi phục vùng', 'Restore area'], deselect: ['Bỏ chọn vùng', 'Deselect area'],
+    wandMode: ['Kiểu chọn', 'Selection mode'], brushPreset: ['Kiểu cọ', 'Brush preset'],
+    regionMode: ['Cách chọn vùng', 'Selection operation'], replace: ['Chọn mới', 'New'], add: ['Thêm', 'Add'], subtract: ['Bớt', 'Subtract'],
+    oneRegion: ['vùng', 'area'], manyRegions: ['vùng', 'areas'],
+    areaHint: ['Chọn Thêm rồi nhấp lần lượt vào các vùng trên cùng một lớp. Giữ Shift để thêm, Alt để bớt.', 'Use Add to click multiple areas on one layer. Shift adds and Alt subtracts.'],
+    paintHint: ['Chọn Thêm rồi tô từng vùng trên cùng một lớp. Giữ Shift để thêm, Alt để bớt.', 'Use Add to paint multiple areas on one layer. Shift adds and Alt subtracts.'],
+    regionHint: ['Cọ chỉ tác động trong vùng chọn. Nhấn Esc để bỏ chọn.', 'Brush strokes stay inside the selection. Press Esc to deselect.'],
+    regionFailed: ['Không thể chọn vùng này. Thử dùng cọ chọn vùng hoặc chỉnh sai lệch màu.', 'Unable to select this area. Try the selection brush or adjust the tolerance.'],
+    selecting: ['Đang chọn vùng…', 'Selecting area…'],
     brush: ['Cọ vẽ', 'Paintbrush'], erase: ['Cọ xóa', 'Eraser'], restore: ['Cọ khôi phục', 'Restore brush'],
     wand: ['Đũa thần', 'Magic wand'], diameter: ['Cỡ cọ', 'Brush size'], smoothing: ['Độ mượt', 'Smoothing'],
     ink: ['Màu cọ', 'Brush color'], round: ['Tròn', 'Round'], calligraphy: ['Thư pháp', 'Calligraphy'],
@@ -48,13 +65,14 @@ const messages = {
     create: ['Tạo bảng vẽ', 'Create artboard'], drop: ['Thả để mở tab mới · Giữ Shift để chèn', 'Drop to open new tabs · Hold Shift to place'],
     invalid: ['Không đọc được tệp hoặc nội dung không hợp lệ.', 'Unable to read this file or its contents.'],
     ai: ['Hãy lưu lại AI với “Create PDF Compatible File” hoặc xuất SVG từ Illustrator.', 'Save AI with “Create PDF Compatible File” or export SVG from Illustrator.'],
-    limit: ['Tệp quá lớn. Tối đa 64 MB và 32.000 px mỗi chiều. PNG tối đa 24 MP và 16.384 px.', 'File too large. Limit 64 MB and 32,000 px per side. PNG up to 24 MP and 16,384 px.'],
+    pngError: ['Không thể tạo PNG ở kích thước này. Hãy thử xuất SVG hoặc thu nhỏ bảng vẽ.', 'Unable to create a PNG at this size. Try exporting SVG or reducing the artboard size.'],
     format: ['Hỗ trợ AI, PDF, SVG, PNG, JPG, WebP và JUN.', 'Use AI, PDF, SVG, PNG, JPG, WebP or JUN.'],
     pdf: ['Nhập trang đầu tiên', 'Import first page'], vector: ['Chỉnh vector', 'Edit vectors'], raster: ['Mở dưới dạng ảnh', 'Open as image'],
     caution: ['Chế độ vector chỉ lấy đường vẽ. Chữ, ảnh, mặt nạ và hiệu ứng có thể bị thiếu. Chế độ ảnh giữ hình trang trong một lớp bitmap.', 'Vector mode extracts paths only. Text, images, masks and effects may be missing. Image mode keeps the page as one bitmap.'],
     pages: ['trang', 'pages'], paths: ['đường vẽ', 'paths'], loading: ['Đang xử lý…', 'Working…'],
     hintPen: ['Nhấp để thêm điểm · Enter để kết thúc · Esc để hủy', 'Click to add points · Enter to finish · Esc to cancel'],
     hintNodes: ['Chọn một đường vẽ để chỉnh điểm neo', 'Select a path to edit anchors'],
+    hintPipette: ['Nhấp vào màu cần lấy · Esc để hủy', 'Click a color to sample · Esc to cancel'],
     hintGroup: ['Tách nhóm để sửa từng hình', 'Ungroup to edit individual shapes'],
     hintOpen: ['Thả tệp AI, PDF, SVG hoặc ảnh để mở', 'Drop AI, PDF, SVG or an image to open'],
     out: ['Đã xuất tệp', 'File exported'], error: ['Không thể lưu tệp. Kiểm tra tên và đuôi tệp.', 'Could not save. Check the file name and extension.'],
@@ -69,13 +87,15 @@ const messages = {
 }
 export type Key = keyof typeof messages
 export const shortcuts = {
-    brush: 'B', erase: 'E', restore: 'R', wand: 'W',
+    brush: 'B', erase: 'E', restore: 'R', wand: 'W', regionBrush: 'Q',
     select: 'V', nodes: 'A', pen: 'P', pencil: 'N', rect: 'M', ellipse: 'L', line: '\\',
     polygon: 'Y', star: 'S', text: 'T', pipette: 'I', hand: 'H', zoom: 'Z',
 }
 export type Tool = keyof typeof shortcuts
+export const isMaskTool = (tool: Tool) => ['wand', 'regionBrush', 'erase', 'restore'].includes(tool)
 export type Axis = 'x' | 'y' | 'width' | 'height' | 'angle'
-export type Row = { name?: string; type: Key; visible: boolean; locked: boolean; index: number; active: boolean; color: string; masked: boolean }
+export type RegionMode = 'replace' | 'add' | 'subtract'
+export type Row = { parentId?: string; name?: string; type: Key; visible: boolean; locked: boolean; index: number; active: boolean; color: string; masked: boolean }
 export const units = { px: 1, mm: 96 / 25.4, cm: 96 / 2.54, in: 96, pt: 96 / 72 }
 export const useUI = defineStore('editor', () => {
     const vi = ref(localStorage.getItem('jun-lang') !== 'en')
@@ -83,11 +103,22 @@ export const useUI = defineStore('editor', () => {
     const board = ref<Board>({ name: '', width: 1, height: 1 })
     const tool = ref<Tool>('select')
     const brush = ref<BrushSettings>({ preset: 'round', color: '#2463eb', size: 24, smoothing: 40, opacity: 100 })
-    const wand = ref<{ attr: Attribute; tolerance: number }>({ attr: 'fill', tolerance: 0 })
+    const wand = ref<{ attr: Attribute; tolerance: number; mode: 'auto' | 'region' | 'byObject'; contiguous: boolean }>({
+        attr: 'fill', tolerance: 0, mode: 'auto', contiguous: true,
+    })
+    const region = shallowRef<MaskRegion & { count: number }>()
+    const regionMode = ref<RegionMode>('add')
+    const selecting = ref(false)
     const space = ref(false)
     const layers = ref<Row[]>([])
+    const activeLayer = ref('')
     const selected = ref(0)
     const type = ref<Key>('board')
+    const byRegion = computed(() => wand.value.mode === 'region' || (wand.value.mode === 'auto' &&
+        (type.value === 'image' || (type.value === 'group' && selected.value === 1) ||
+            (!selected.value && layers.value.some(l => l.type === 'image' || l.type === 'group')))))
+    const maxTolerance = computed(() => byRegion.value || ['fill', 'stroke'].includes(wand.value.attr) ? 255 : 100)
+    watch(maxTolerance, max => { wand.value.tolerance = Math.min(max, wand.value.tolerance) })
     const status = ref<Key>('saving')
     const modal = ref<'new' | 'help' | 'pdf' | 'close' | null>(null)
     const tabs = ref<TabInfo[]>([])
@@ -112,7 +143,7 @@ export const useUI = defineStore('editor', () => {
     const redo = ref(false)
     const clipboard = ref(false)
     const panning = ref(false)
-    return { vi, t, board, tool, brush, wand, space, layers, selected, type, status, modal, tabs, activeId, closing, unit, style, box, viewport,
+    return { vi, t, board, tool, brush, wand, region, regionMode, selecting, byRegion, maxTolerance, space, layers, activeLayer, selected, type, status, modal, tabs, activeId, closing, unit, style, box, viewport,
         cursor, dark, panel, grid, snapping, guides, rulers, ratio, busy, undo, redo, clipboard, panning }
 })
 export type UI = ReturnType<typeof useUI>

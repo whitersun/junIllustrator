@@ -45,12 +45,14 @@ select option { color: var(--foreground); background: var(--background); }
 .menu-btn { padding-inline: 9px; }
 .icon svg, .section-title svg { width: 17px; height: 17px; stroke-width: 1.7; }
 .icon:hover:not(:disabled), .menu-btn:hover, .menu-btn[data-state="open"] { background: var(--muted); }
-.icon[aria-pressed="true"], .layer.chosen { background: var(--active); color: var(--primary); }
-.icon.tool { width: 36px; height: clamp(28px, calc((100dvh - 300px) / 17), 38px); }
+.icon[aria-pressed="true"], .layer.chosen, .layer-header.chosen { background: var(--active); color: var(--primary); }
+.dark :is(.layer, .layer-header).chosen { color: #c4ddff; }
+.icon.tool { width: 36px; height: clamp(27px, calc((100dvh - 300px) / 18), 38px); }
 .icon.tool svg { width: 19px; height: 19px; stroke-width: 1.65; }
 .rail { scrollbar-width: none; }
-.layer .icon { width: 24px; height: 24px; color: var(--sub); }
-.layer .icon svg, footer .icon svg { width: 15px; height: 15px; }
+.layer-tools .icon { width: 27px; }
+.layer .icon, .layer-header .icon { width: 24px; height: 24px; color: var(--sub); }
+.layer .icon svg, .layer-header .icon svg, footer .icon svg { width: 15px; height: 15px; }
 .section-title { @apply flex w-full items-center justify-between text-[13px] font-semibold; }
 .field {
     @apply flex min-w-0 items-center gap-2 rounded-md px-2.5 tabular-nums;
@@ -76,6 +78,14 @@ select option { color: var(--foreground); background: var(--background); }
     background: linear-gradient(to right, #909cb070 1px, transparent 1px) left bottom / 10% 4px repeat-x;
 }
 .vertical .tick { left: 22px; transform-origin: top left; transform: rotate(90deg); }
+.paper-transparent {
+    background-image: repeating-conic-gradient(#e2e5ea 0 25%, #fff 0 50%);
+    background-size: 16px 16px;
+}
+aside .paper-transparent, form .paper-transparent {
+    background-image: repeating-conic-gradient(#a9b3c1 0 25%, #fff 0 50%);
+    background-size: 8px 8px;
+}
 .paper-grid {
     background-image: linear-gradient(to right, #33649832 1px, transparent 1px), linear-gradient(to bottom, #33649832 1px, transparent 1px);
 }
